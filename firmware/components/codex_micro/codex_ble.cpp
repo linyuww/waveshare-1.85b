@@ -20,7 +20,7 @@ void ble_store_config_init(void);
 
 namespace {
 constexpr char kTag[] = "hid";
-constexpr char kFirmwareVersion[] = "0.3.3";
+constexpr char kFirmwareVersion[] = "0.3.5";
 constexpr size_t kReportBodySize = 63, kPayloadSize = 61;
 CodexMicroBle *g_instance;
 std::atomic<uint16_t> g_connection{BLE_HS_CONN_HANDLE_NONE};
@@ -110,6 +110,9 @@ void defineCharacteristic(ble_gatt_chr_def &chr, Field field, uint16_t flags, ui
   chr.flags = flags; chr.val_handle = handle;
 }
 void defineServices() {
+  // Keep the HID report characteristics readable and writable through the
+  // encrypted Just Works link. Windows HOGP hosts use this layout during
+  // enumeration and after reconnect.
   const uint16_t read = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_READ_ENC;
   const uint16_t write = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_ENC;
   defineCharacteristic(disChars[0], Manufacturer, BLE_GATT_CHR_F_READ);
@@ -174,7 +177,10 @@ int gapEvent(ble_gap_event *event, void *) {
       ++g_session;
       g_inputSubscribed = g_batterySubscribed = g_encrypted = false;
       g_instance->onConnectionEvent(false, event->disconnect.conn.conn_handle);
-      ESP_LOGW(kTag, "disconnected id=%u reason=0x%x", event->disconnect.conn.conn_handle, event->disconnect.reason);
+      g_instance->onDisconnectReason(event->disconnect.reason);
+      ESP_LOGW(kTag, "disconnected id=%u reason=0x%x (%s)", event->disconnect.conn.conn_handle,
+          event->disconnect.reason,
+          event->disconnect.reason == BLE_HS_ERR_HCI_BASE + BLE_ERR_REM_USER_CONN_TERM ? "remote user terminated" : "other");
       startAdvertising();
       break;
     case BLE_GAP_EVENT_SUBSCRIBE:
@@ -187,6 +193,7 @@ int gapEvent(ble_gap_event *event, void *) {
       observeConnection(event->enc_change.conn_handle);
       ble_gap_conn_desc desc{};
       if (!event->enc_change.status && !ble_gap_conn_find(event->enc_change.conn_handle, &desc)) g_encrypted = desc.sec_state.encrypted;
+      g_instance->onSecurityStatus(event->enc_change.status);
       ESP_LOGI(kTag, "encryption status=%d encrypted=%d", event->enc_change.status, g_encrypted.load());
       break;
     }
@@ -298,7 +305,7 @@ void CodexMicroBle::poll() {
     // The controller can reuse a connection ID immediately after reconnect.
     if (report.session == g_session) processOutput(report.data.data(), report.length, report.connectionId);
   }
-  const TickType_t now = xTaskGetTickCount();
+  const uint32_t now = static_cast<uint32_t>(xTaskGetTickCount());
   if (now - lastAdvertisingCheck_ >= pdMS_TO_TICKS(1000)) {
     lastAdvertisingCheck_ = now;
     startAdvertising();
@@ -407,6 +414,23 @@ void CodexMicroBle::onConnectionEvent(bool connected, uint16_t id) {
   }
 }
 
+void CodexMicroBle::onDisconnectReason(int reason) {
+  if (stateMutex_ == nullptr) return;
+  xSemaphoreTake(stateMutex_, portMAX_DELAY);
+  state_.lastDisconnectReason = reason;
+  state_.dirty = true;
+  xSemaphoreGive(stateMutex_);
+}
+
+void CodexMicroBle::onSecurityStatus(int status) {
+  if (stateMutex_ == nullptr) return;
+  xSemaphoreTake(stateMutex_, portMAX_DELAY);
+  state_.lastSecurityStatus = status;
+  state_.securityFailed = status != 0;
+  state_.dirty = true;
+  xSemaphoreGive(stateMutex_);
+}
+
 void CodexMicroBle::applyConnectionEvent(const PendingConnectionEvent& event) {
   const connection_health::ConnectionSet::Transition transition =
       connections_.apply(event.connected, event.id);
@@ -426,6 +450,9 @@ void CodexMicroBle::applyConnectionEvent(const PendingConnectionEvent& event) {
     state_.lastHostRpcAtMs = 0;
     state_.hostRpcObserved = false;
     clearHostRpcIdentity();
+    state_.lastDisconnectReason = 0;
+    state_.lastSecurityStatus = 0;
+    state_.securityFailed = false;
   } else if (transition.becameDisconnected || hostDisconnected) {
     state_.lastHostRpcAtMs = 0;
     state_.hostRpcObserved = false;

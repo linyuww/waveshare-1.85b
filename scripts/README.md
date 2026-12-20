@@ -38,6 +38,7 @@
 | `build.ps1`、`flash.ps1`、`verify_artifacts.py` | 统一固件构建、保留 NVS 的烧录、分发产物校验；助手也使用同一构建入口 |
 | `_env.ps1`、`_host-env.ps1` | 其他脚本加载的 ESP-IDF 和宿主编译环境 |
 | `monitor.py`、`assistant-console.py`、`verify_hid.py` | USB 日志、小智串口命令和真实 HID 连续验证 |
+| `recover_windows_ble.py` | Windows 发现或重新配对卡住时，仅切换一次蓝牙无线电，不删除配对和 Wi‑Fi |
 | `preview-ui.ps1`、`preview*_images.py` | 实际 LVGL 桌面、设置和健身界面的圆屏预览 |
 | `generate_icons.py`、`generate_font.ps1` | 桌面图标和中文字库生成 |
 | `generate_fitness_assets.py`、`verify_fitness_assets.py` | 健身动画资源生成与完整性验证 |

@@ -10,7 +10,7 @@
 #include "lvgl.h"
 namespace esp_brookesia::systems::phone {
 
-constexpr uint32_t STYLESHEET_360_360_DARK_CORE_DISPLAY_BG_COLOR = 0x152B48;
+constexpr uint32_t STYLESHEET_360_360_DARK_CORE_DISPLAY_BG_COLOR = 0x070B14;
 
 #ifdef __cplusplus
 extern "C" {

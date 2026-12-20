@@ -15,6 +15,7 @@ class SystemService {
 public:
     static constexpr int MAX_APS = 16;
     enum class NetworkState { Offline, Connecting, Connected, Retry, Error };
+    enum class TestTarget : uint8_t { Baidu, Google };
     struct AccessPoint {
         char ssid[33];
         int8_t rssi;
@@ -32,7 +33,9 @@ public:
         char ip[16] = {};
         char mac[18] = {};
         char message[128] = {};
-        char test_result[256] = {};
+        char baidu_result[128] = {};
+        char google_result[128] = {};
+        TestTarget testing_target = TestTarget::Baidu;
         int ap_count = 0;
         uint32_t scan_revision = 0;
         AccessPoint aps[MAX_APS] = {};
@@ -45,7 +48,7 @@ public:
     bool connect(const char *ssid, const char *password);
     bool forget();
     bool saveBrightness(int percent);
-    bool testInternet();
+    bool testInternet(TestTarget target = TestTarget::Baidu);
     static bool timeValid();
     static const char *stateText(NetworkState state);
 
@@ -56,6 +59,7 @@ private:
         char ssid[33] = {};
         char password[65] = {};
         int brightness = 70;
+        TestTarget test_target = TestTarget::Baidu;
     };
     static void taskEntry(void *arg);
     static void onNetworkEvent(void *arg, esp_event_base_t base, int32_t id, void *data);
@@ -65,7 +69,7 @@ private:
     void doScan();
     void doConnect(const Command &command);
     void doForget();
-    void doTest();
+    void doTest(TestTarget target);
     void reconcileNetwork();
     void setMessage(NetworkState state, const char *message);
     bool enqueue(const Command &command);

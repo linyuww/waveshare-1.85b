@@ -22,7 +22,7 @@ constexpr AppLauncherIcon::Data STYLESHEET_360_360_DARK_APP_LAUNCHER_ICON_DATA =
     },
     .label = {
         .text_font = gui::StyleFont::CUSTOM_SIZE(18, &ui_font),
-        .text_color = gui::StyleColor::COLOR(0xFFFFFF),
+        .text_color = gui::StyleColor::COLOR(0xD9F1F2),
     },
 };
 
@@ -41,8 +41,8 @@ constexpr AppLauncherData STYLESHEET_360_360_DARK_APP_LAUNCHER_DATA = {
         .main_layout_bottom_offset = launcher_layout::indicator_bottom,
         .spot_inactive_size = gui::StyleSize::SQUARE(launcher_layout::dot),
         .spot_active_size = gui::StyleSize::RECT(launcher_layout::active_dot_width, launcher_layout::dot),
-        .spot_inactive_background_color = gui::StyleColor::COLOR(0x5F7C96),
-        .spot_active_background_color = gui::StyleColor::COLOR(0xFFFFFF),
+        .spot_inactive_background_color = gui::StyleColor::COLOR(0x334A67),
+        .spot_active_background_color = gui::StyleColor::COLOR(0x77F3E0),
     },
     .icon = STYLESHEET_360_360_DARK_APP_LAUNCHER_ICON_DATA,
     .flags = {

@@ -18,11 +18,14 @@
 #include "muse_keypad.h"
 
 namespace {
-constexpr uint32_t BG = 0x101923;
-constexpr uint32_t CARD = 0x1a1530;
-constexpr uint32_t TEXT = 0xF1F5FA;
-constexpr uint32_t MUTED = 0xAAB9CB;
-enum Action { Home = 1, Scan, Manual, Forget, Connect, Cancel, Test, CloseKeyboard, ForgetConfirm, BluetoothToggle, Pair, PairConfirm, NavWifi, NavBluetooth, NavSound, NavAssistant, NavAbout, NavBattery, EditOta, EditWebsocket, EditToken };
+constexpr uint32_t BG = 0x070B14;
+constexpr uint32_t CARD = 0x111C2E;
+constexpr uint32_t TEXT = 0xE7F5F4;
+constexpr uint32_t MUTED = 0x7F97B0;
+constexpr uint32_t MINT = 0x77F3E0;
+constexpr uint32_t VIOLET = 0xAD87FF;
+constexpr uint32_t AMBER = 0xFFCD70;
+enum Action { Home = 1, Scan, Manual, Forget, Connect, Cancel, TestBaidu, TestGoogle, CloseKeyboard, ForgetConfirm, BluetoothToggle, Pair, PairConfirm, NavWifi, NavBluetooth, NavSound, NavAssistant, NavAbout, NavBattery, EditOta, EditWebsocket, EditToken };
 const char *names[] = {"设置", "时钟", "网络测试", "设备信息"};
 const lv_image_dsc_t *icons[] = {&icon_settings, &icon_clock, &icon_network, &icon_about};
 
@@ -91,6 +94,60 @@ lv_obj_t *actionRow(lv_obj_t *parent, const char *text, const char *value,
     lv_obj_set_style_text_color(detail, lv_color_hex(0x8b84a8), 0);
     lv_obj_align(detail, LV_ALIGN_RIGHT_MID, 0, 0);
     return row;
+}
+
+lv_obj_t *networkCard(lv_obj_t *parent, const char *code, const char *title, const char *route,
+                      uint32_t accent, Action action, lv_event_cb_t callback, void *user,
+                      lv_obj_t **result_out)
+{
+    auto *card = lv_button_create(parent);
+    lv_obj_set_size(card, LV_PCT(100), 92);
+    lv_obj_set_style_bg_color(card, lv_color_hex(CARD), 0);
+    lv_obj_set_style_bg_color(card, lv_color_hex(0x172942), LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(card, 1, 0);
+    lv_obj_set_style_border_color(card, lv_color_hex(0x263A55), 0);
+    lv_obj_set_style_radius(card, 22, 0);
+    lv_obj_set_style_shadow_width(card, 0, 0);
+    lv_obj_set_user_data(card, reinterpret_cast<void *>(static_cast<intptr_t>(action)));
+    lv_obj_add_event_cb(card, callback, LV_EVENT_CLICKED, user);
+
+    auto *rail = lv_obj_create(card);
+    lv_obj_remove_style_all(rail);
+    lv_obj_set_size(rail, 4, 48);
+    lv_obj_set_style_bg_color(rail, lv_color_hex(accent), 0);
+    lv_obj_set_style_bg_opa(rail, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(rail, LV_RADIUS_CIRCLE, 0);
+    lv_obj_align(rail, LV_ALIGN_LEFT_MID, 14, 0);
+
+    auto *code_label = label(card, code);
+    lv_obj_set_width(code_label, 118);
+    lv_obj_set_style_text_font(code_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(code_label, lv_color_hex(accent), 0);
+    lv_label_set_long_mode(code_label, LV_LABEL_LONG_CLIP);
+    lv_obj_align(code_label, LV_ALIGN_TOP_LEFT, 30, 6);
+
+    auto *title_label = label(card, title);
+    lv_obj_set_width(title_label, 108);
+    lv_obj_set_style_text_font(title_label, &ui_font, 0);
+    lv_label_set_long_mode(title_label, LV_LABEL_LONG_CLIP);
+    lv_obj_align(title_label, LV_ALIGN_TOP_LEFT, 30, 24);
+
+    auto *route_label = label(card, route);
+    lv_obj_set_width(route_label, 118);
+    lv_obj_set_style_text_font(route_label, &ui_font, 0);
+    lv_obj_set_style_text_color(route_label, lv_color_hex(MUTED), 0);
+    lv_label_set_long_mode(route_label, LV_LABEL_LONG_CLIP);
+    lv_obj_align(route_label, LV_ALIGN_BOTTOM_LEFT, 30, -4);
+
+    auto *result = label(card, "未测试");
+    lv_obj_set_width(result, 108);
+    lv_obj_set_style_text_font(result, &ui_font, 0);
+    lv_obj_set_style_text_color(result, lv_color_hex(accent), 0);
+    lv_obj_set_style_text_align(result, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_label_set_long_mode(result, LV_LABEL_LONG_DOT);
+    lv_obj_align(result, LV_ALIGN_RIGHT_MID, -14, 0);
+    *result_out = result;
+    return card;
 }
 
 lv_obj_t *infoRow(lv_obj_t *parent, const char *text)
@@ -205,6 +262,8 @@ bool LauncherApp::close()
     root_ = message_ = network_list_ = clock_ = date_ = result_ = battery_label_ = nullptr;
     scan_button_ = test_button_ = brightness_label_ = nullptr;
     bluetooth_label_ = bluetooth_address_ = bluetooth_switch_ = pair_button_ = nullptr;
+    result_ = google_result_ = nullptr;
+    test_button_ = google_test_button_ = nullptr;
     form_ = ssid_input_ = password_input_ = keyboard_ = nullptr;
     settings_page_ = settings_title_ = volume_label_ = nullptr;
     for (auto &value : home_values_) value = nullptr;
@@ -376,11 +435,23 @@ void LauncherApp::buildClock(lv_obj_t *body)
 
 void LauncherApp::buildNetwork(lv_obj_t *body)
 {
-    message_ = label(body, "");
-    result_ = label(body, "");
-    test_button_ = button(body, "测试 HTTPS 访问", onAction, this, Test);
-    auto *hint = label(body, "测试 DNS、校时及 HTTPS 证书。\n首次联网校时后自动检查一次。");
+    message_ = label(body, "网络探测");
+    lv_obj_set_style_text_font(message_, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(message_, lv_color_hex(MINT), 0);
+    lv_obj_set_style_pad_left(message_, 8, 0);
+    auto *rule = lv_obj_create(body);
+    lv_obj_remove_style_all(rule);
+    lv_obj_set_size(rule, LV_PCT(100), 1);
+    lv_obj_set_style_bg_color(rule, lv_color_hex(0x263A55), 0);
+    lv_obj_set_style_bg_opa(rule, LV_OPA_COVER, 0);
+    auto *baidu = networkCard(body, "01 / DIRECT", "百度", "DIRECT", AMBER, TestBaidu, onAction, this, &result_);
+    test_button_ = baidu;
+    auto *google = networkCard(body, "02 / ROUTE", "Google", "PROXY", VIOLET, TestGoogle, onAction, this, &google_result_);
+    google_test_button_ = google;
+    auto *hint = label(body, "选择探测目标");
+    lv_obj_set_style_text_font(hint, &ui_font, 0);
     lv_obj_set_style_text_color(hint, lv_color_hex(MUTED), 0);
+    lv_obj_set_style_pad_left(hint, 8, 0);
 }
 
 void LauncherApp::buildAbout(lv_obj_t *body)
@@ -471,7 +542,12 @@ void LauncherApp::refresh()
         if (scan_revision_ != status.scan_revision) updateScanList(status);
     } else if (kind_ == Kind::Settings && settings_page_kind_ == SettingsPage::Bluetooth) {
         const auto bluetooth = BluetoothService::instance().snapshot();
-        snprintf(text, sizeof(text), "%s", !bluetooth.ready ? "正在启动" : !bluetooth.enabled ? "已关闭" : bluetooth.connected ? "已连接" : bluetooth.advertising ? "等待连接" : "准备广播");
+        if (!bluetooth.ready) snprintf(text, sizeof(text), "正在启动");
+        else if (!bluetooth.enabled) snprintf(text, sizeof(text), "已关闭");
+        else if (bluetooth.connected) snprintf(text, sizeof(text), "已连接");
+        else if (bluetooth.codex.securityFailed) snprintf(text, sizeof(text), "握手失败 · %d", bluetooth.codex.lastSecurityStatus);
+        else if (bluetooth.codex.lastDisconnectReason) snprintf(text, sizeof(text), "已断开 · 0x%X", bluetooth.codex.lastDisconnectReason);
+        else strlcpy(text, bluetooth.advertising ? "等待连接" : "准备广播", sizeof(text));
         lv_label_set_text(bluetooth_label_, text);
         lv_label_set_text(bluetooth_address_, bluetooth.address[0] ? bluetooth.address : "--");
         if (bluetooth.enabled) lv_obj_add_state(bluetooth_switch_, LV_STATE_CHECKED);
@@ -481,12 +557,14 @@ void LauncherApp::refresh()
             else lv_obj_remove_state(control, LV_STATE_DISABLED);
         }
     } else if (kind_ == Kind::Network) {
-        snprintf(text, sizeof(text), "网络：%s\nSSID：%s\nIP：%s\n信号：%d dBm", SystemService::stateText(status.state), status.ssid[0] ? status.ssid : "--", status.ip[0] ? status.ip : "--", status.rssi);
+        snprintf(text, sizeof(text), "%s / %s", status.state == SystemService::NetworkState::Connected ? "ONLINE" : "OFFLINE", status.ssid[0] ? status.ssid : "NO WIFI");
         lv_label_set_text(message_, text);
-        lv_label_set_text(result_, status.test_result);
-        lv_label_set_text(lv_obj_get_child(test_button_, 0), status.testing ? "正在测试…" : "测试 HTTPS 访问");
-        if (status.testing || status.state != SystemService::NetworkState::Connected) lv_obj_add_state(test_button_, LV_STATE_DISABLED);
-        else lv_obj_remove_state(test_button_, LV_STATE_DISABLED);
+        lv_label_set_text(result_, status.baidu_result);
+        lv_label_set_text(google_result_, status.google_result);
+        for (auto *control : {test_button_, google_test_button_}) {
+            if (status.testing || status.state != SystemService::NetworkState::Connected) lv_obj_add_state(control, LV_STATE_DISABLED);
+            else lv_obj_remove_state(control, LV_STATE_DISABLED);
+        }
     } else if (kind_ == Kind::About || (kind_ == Kind::Settings && settings_page_kind_ == SettingsPage::About)) {
         const size_t sizes[] = {
             heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
@@ -684,8 +762,11 @@ void LauncherApp::onAction(lv_event_t *event)
         break;
     case Connect: self->submitConnection(); break;
     case Cancel: self->hideConnectionForm(); break;
-    case Test:
-        if (!service.testInternet()) lv_label_set_text(self->result_, "请先联网，或等待当前测试完成");
+    case TestBaidu:
+        if (!service.testInternet(SystemService::TestTarget::Baidu)) lv_label_set_text(self->result_, "UNAVAILABLE");
+        break;
+    case TestGoogle:
+        if (!service.testInternet(SystemService::TestTarget::Google)) lv_label_set_text(self->google_result_, "UNAVAILABLE");
         break;
     case BluetoothToggle:
         if (!BluetoothService::instance().setEnabled(lv_obj_has_state(target, LV_STATE_CHECKED))) lv_label_set_text(self->bluetooth_label_, "蓝牙服务忙，请稍后重试");

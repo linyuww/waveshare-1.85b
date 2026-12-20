@@ -58,7 +58,7 @@ bool SystemService::scan() { ++scans; return accept; }
 bool SystemService::connect(const char *ssid, const char *pass) { if (!accept) return false; joined = ssid; password = pass; return true; }
 bool SystemService::forget() { forgotten = network.ssid; return accept; }
 bool SystemService::saveBrightness(int v) { network.brightness = v; return accept; }
-bool SystemService::testInternet() { return accept; }
+bool SystemService::testInternet(TestTarget) { return accept; }
 bool SystemService::timeValid() { return false; }
 const char *SystemService::stateText(NetworkState) { return "已连接"; }
 AssistantService &AssistantService::instance() { static AssistantService s; return s; }
@@ -157,5 +157,21 @@ int main(int argc, char **argv)
         else assert(mem.total_size - mem.free_size <= baseline + 128);
 
     }
+    // Render the network test page with both result states visible. This is a
+    // visual regression fixture for the two-target orbital test layout.
+    strcpy(network.baidu_result, "HTTP 200 / 512 ms");
+    strcpy(network.google_result, "HTTP 204 / 684 ms");
+    auto *network_screen = lv_obj_create(nullptr); lv_screen_load(network_screen);
+    LauncherApp network_app(LauncherApp::Kind::Network); assert(network_app.run()); advance();
+    save(out + "/network-round.ppm");
+    network_app.close();
+    auto *network_timer = lv_timer_get_next(nullptr);
+    while (network_timer) {
+        auto *next = lv_timer_get_next(network_timer);
+        if (lv_timer_get_user_data(network_timer) == &network_app) lv_timer_delete(network_timer);
+        network_timer = next;
+    }
+    auto *network_blank = lv_obj_create(nullptr); lv_screen_load(network_blank);
+    lv_obj_delete(network_screen);
     printf("PASS: production Muse settings UI, existing Wi-Fi/BLE/volume calls, secret editing, confirmation expiry and 30 lifecycle cycles\n");
 }

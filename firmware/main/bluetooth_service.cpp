@@ -262,6 +262,13 @@ void BluetoothService::publish()
     status_.codex = latest;
     status_.connected = latest.connected;
     status_.advertising = advertising;
+    if (latest.connected) {
+        strlcpy(status_.message, "已连接，HID 通道正常", sizeof(status_.message));
+    } else if (latest.securityFailed) {
+        snprintf(status_.message, sizeof(status_.message), "握手失败：%d，请重新配对", latest.lastSecurityStatus);
+    } else if (latest.lastDisconnectReason) {
+        snprintf(status_.message, sizeof(status_.message), "连接断开：0x%X，可重新配对", latest.lastDisconnectReason);
+    }
     if (completed >= 0) { status_.completed_agent = completed; status_.completion_at = now; }
 }
 

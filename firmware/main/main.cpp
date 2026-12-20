@@ -78,7 +78,8 @@ void startDesktop(lv_timer_t *timer)
         lv_timer_delete(timer);
         return;
     }
-    for (auto kind : {LauncherApp::Kind::Settings, LauncherApp::Kind::Clock, LauncherApp::Kind::Network, LauncherApp::Kind::About}) {
+    // Device information remains reachable from Settings so the desktop keeps a calmer three-app first page.
+    for (auto kind : {LauncherApp::Kind::Settings, LauncherApp::Kind::Clock, LauncherApp::Kind::Network}) {
         auto *app = new LauncherApp(kind);
         const int id = phone->installApp(app);
         if (kind == LauncherApp::Kind::Settings) app_ids[static_cast<int>(AppTarget::Settings)] = id;
@@ -138,10 +139,10 @@ extern "C" void app_main()
     LvLock::registerCallbacks([](int timeout) { return bsp_display_lock(timeout) == ESP_OK; }, []() { bsp_display_unlock(); return true; });
     LvLockGuard guard;
     splash = lv_obj_create(nullptr);
-    lv_obj_set_style_bg_color(splash, lv_color_hex(0x101923), 0);
+    lv_obj_set_style_bg_color(splash, lv_color_hex(0x070B14), 0);
     auto *brand = lv_label_create(splash);
     lv_obj_set_style_text_font(brand, &lv_font_montserrat_48, 0);
-    lv_obj_set_style_text_color(brand, lv_color_hex(0x68D8C6), 0);
+    lv_obj_set_style_text_color(brand, lv_color_hex(0x77F3E0), 0);
     lv_label_set_text(brand, "WAVE");
     lv_obj_align(brand, LV_ALIGN_CENTER, 0, -30);
     auto *hint = lv_label_create(splash);

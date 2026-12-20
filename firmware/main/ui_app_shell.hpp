@@ -10,7 +10,7 @@ inline LauncherAppShell createLauncherAppShell(lv_obj_t *root, const char *name,
     lv_obj_set_style_pad_row(root, 8, 0);
     lv_obj_set_style_border_width(root, 0, 0);
     lv_obj_set_style_radius(root, 0, 0);
-    lv_obj_set_style_bg_color(root, lv_color_hex(0x101923), 0);
+    lv_obj_set_style_bg_color(root, lv_color_hex(0x070B14), 0);
     lv_obj_set_style_text_font(root, &ui_font, 0);
     lv_obj_set_style_text_color(root, lv_color_hex(0xF1F5FA), 0);
     lv_obj_set_style_pad_all(root, 0, 0);
@@ -50,7 +50,7 @@ inline LauncherAppShell createLauncherAppShell(lv_obj_t *root, const char *name,
     lv_obj_set_style_pad_row(body, 10, 0);
     lv_obj_set_style_border_width(body, 0, 0);
     lv_obj_set_style_radius(body, 0, 0);
-    lv_obj_set_style_bg_color(body, lv_color_hex(0x101923), 0);
+    lv_obj_set_style_bg_color(body, lv_color_hex(0x070B14), 0);
     lv_obj_set_style_text_font(body, &ui_font, 0);
     lv_obj_set_style_text_color(body, lv_color_hex(0xF1F5FA), 0);
     lv_obj_set_style_pad_all(body, 0, 0);

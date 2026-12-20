@@ -52,9 +52,11 @@ private:
     lv_obj_t *clock_ = nullptr;
     lv_obj_t *date_ = nullptr;
     lv_obj_t *result_ = nullptr;
+    lv_obj_t *google_result_ = nullptr;
     lv_obj_t *battery_label_ = nullptr;
     lv_obj_t *scan_button_ = nullptr;
     lv_obj_t *test_button_ = nullptr;
+    lv_obj_t *google_test_button_ = nullptr;
     lv_obj_t *brightness_label_ = nullptr;
     lv_obj_t *bluetooth_label_ = nullptr;
     lv_obj_t *bluetooth_address_ = nullptr;

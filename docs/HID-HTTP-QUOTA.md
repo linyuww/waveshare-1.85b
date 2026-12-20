@@ -1,6 +1,6 @@
 # HID 与 HTTP 配额
 
-固件 0.3.3 使用 ESP-IDF 5.5.3 的 NimBLE，沿用 Muse 的主机初始化、
+固件 0.3.5 使用 ESP-IDF 5.5.3 的 NimBLE，沿用 Muse 的主机初始化、
 NVS 配对存储、重复配对恢复与 GAP 事件处理方式。HID 使用适合电脑的
 Just Works 配对，保留 VID 303A、PID 8360、报告 ID 6 和 63 字节报告体。
 蓝牙提供 Device Information、HID 和 Battery 服务，负责控制及线程状态 RPC。
@@ -84,3 +84,11 @@ USB 控制台命令 `quota` 可以查看热点网关、HTTP 状态、采样年�
   重启后的 180 秒日志未出现断联或崩溃。
 - 同时连接电脑热点，启动、约 60 秒、约 120 秒均成功通过 HTTP 刷新配额。
 - 固件构建、6 项主机测试及 0.3.3 分发产物校验通过。
+
+### 2026-12-20 固件 0.3.5
+
+- 重新烧录并确认版本元数据为 `0.3.5`，保留 NVS 和已保存的 Wi‑Fi。
+- Windows Realtek 适配器在切换一次蓝牙无线电后成功发现、配对并枚举 VID `303A` / PID `8360` / Usage Page `FF00` 的 HID 接口。
+- 真实 `hidapi` RPC 120 秒、60 次往返全部通过，设备重连和串口稳定性监控通过。完整记录见 [VALIDATION-0.3.5.md](VALIDATION-0.3.5.md)。
+- Windows 发现会话卡住时运行 `python scripts/recover_windows_ble.py`。它只切换主机蓝牙无线电，不清除配对和网络设置。
+- External Report Reference 与 HID Information flag 的实验改动已撤回，避免破坏当前 Windows HID 枚举。最终固件保留已验证的 NimBLE GATT 布局、1M PHY、MTU 128、Just Works Secure Connections 和自定义 OUTPUT RPC。

@@ -43,7 +43,8 @@ esp_err_t SystemService::start()
     events_ = xEventGroupCreate();
     if (!mutex_ || !commands_ || !events_) return ESP_ERR_NO_MEM;
     strlcpy(status_.message, "正在启动网络服务", sizeof(status_.message));
-    strlcpy(status_.test_result, "点击测试，检查 HTTPS 访问", sizeof(status_.test_result));
+    strlcpy(status_.baidu_result, "未测试", sizeof(status_.baidu_result));
+    strlcpy(status_.google_result, "未测试", sizeof(status_.google_result));
     return xTaskCreate(taskEntry, "system_service", 12288, this, 4, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
 }
 
@@ -100,13 +101,17 @@ bool SystemService::saveBrightness(int percent)
     return enqueue(command);
 }
 
-bool SystemService::testInternet()
+bool SystemService::testInternet(TestTarget target)
 {
     Lock lock(mutex_);
     if (status_.state != NetworkState::Connected || status_.testing) return false;
     status_.testing = true;
-    strlcpy(status_.test_result, "正在进行 HTTPS 请求…", sizeof(status_.test_result));
-    if (enqueue({CommandType::Test})) return true;
+    status_.testing_target = target;
+    char *result = target == TestTarget::Baidu ? status_.baidu_result : status_.google_result;
+    strlcpy(result, "TESTING...", target == TestTarget::Baidu ? sizeof(status_.baidu_result) : sizeof(status_.google_result));
+    Command command{CommandType::Test};
+    command.test_target = target;
+    if (enqueue(command)) return true;
     status_.testing = false;
     return false;
 }
@@ -222,7 +227,7 @@ void SystemService::worker()
         if (!first_network_test_done && state.state == NetworkState::Connected) {
             if (!first_network_ready_at) first_network_ready_at = now;
             if (!state.testing && timeValid() && now - first_network_ready_at >= 5000000) {
-                first_network_test_done = testInternet();
+                first_network_test_done = testInternet(TestTarget::Baidu);
             }
         }
         if (want_connection_ && connect_deadline_ && now >= connect_deadline_) {
@@ -252,7 +257,7 @@ void SystemService::execute(const Command &command)
     case CommandType::Scan: doScan(); break;
     case CommandType::Connect: doConnect(command); break;
     case CommandType::Forget: doForget(); break;
-    case CommandType::Test: doTest(); break;
+    case CommandType::Test: doTest(command.test_target); break;
     case CommandType::Brightness: {
         const esp_err_t err = persistBrightness(command.brightness);
         Lock lock(mutex_);
@@ -427,24 +432,27 @@ void SystemService::doForget()
     status_.ssid[0] = 0;
 }
 
-void SystemService::doTest()
+void SystemService::doTest(TestTarget target)
 {
     const int64_t started = esp_timer_get_time();
-    char result[sizeof(status_.test_result)] = {};
+    char result[128] = {};
+    const char *label = target == TestTarget::Baidu ? "百度" : "Google";
+    const char *host = target == TestTarget::Baidu ? "www.baidu.com" : "www.google.com";
+    const char *url = target == TestTarget::Baidu ? "https://www.baidu.com/robots.txt" : "https://www.google.com/generate_204";
     if (!timeValid()) {
-        strlcpy(result, "已连接 Wi-Fi，等待校时\n时间有效后再测试 HTTPS", sizeof(result));
+        strlcpy(result, "WAITING CLOCK", sizeof(result));
     } else {
         addrinfo hints = {}, *resolved = nullptr;
         hints.ai_family = AF_INET;
         hints.ai_socktype = SOCK_STREAM;
-        const int dns_error = getaddrinfo("www.espressif.com", "443", &hints, &resolved);
+        const int dns_error = getaddrinfo(host, "443", &hints, &resolved);
         if (resolved) freeaddrinfo(resolved);
         if (dns_error != 0) {
-            snprintf(result, sizeof(result), "DNS 解析失败：%d\n无法解析 www.espressif.com\n检查路由器 DNS 后重试", dns_error);
-            ESP_LOGW(TAG, "HTTPS probe DNS failed: %d", dns_error);
+            snprintf(result, sizeof(result), "DNS ERROR / %d", dns_error);
+            ESP_LOGW(TAG, "HTTPS probe %s DNS failed: %d", label, dns_error);
         } else {
             esp_http_client_config_t config = {};
-            config.url = "https://www.espressif.com/robots.txt";
+            config.url = url;
             config.timeout_ms = 12000;
             config.buffer_size = 512;
             config.buffer_size_tx = 512;
@@ -464,16 +472,18 @@ void SystemService::doTest()
                      static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
                      static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
             if (err == ESP_OK && code > 0) {
-                snprintf(result, sizeof(result), "HTTPS 已连通\nHTTP 响应：%d\n证书验证通过 · %lld ms\nwww.espressif.com", code, elapsed);
+                snprintf(result, sizeof(result), "HTTP %d / %lld ms", code, elapsed);
             } else {
-                const char *hint = err == ESP_ERR_NO_MEM ? "内存不足" : tls_flags ? "证书校验失败" : "目标网站连接失败，可重试";
-                snprintf(result, sizeof(result), "DNS 已解析，时间已同步\nHTTPS：%s\n%s\nTLS：0x%X / %d\nSocket：%d · %lld ms",
-                         esp_err_to_name(err), hint, tls_result, tls_error, socket_error, elapsed);
+                const char *hint = err == ESP_ERR_NO_MEM ? "NO MEMORY" : tls_flags ? "TLS ERROR" : "CONNECT ERROR";
+                snprintf(result, sizeof(result), "%s · %lld ms", hint, elapsed);
+                ESP_LOGW(TAG, "HTTPS probe %s failed: err=%s code=%d tls=0x%x/%d socket=%d elapsed=%lldms",
+                         label, esp_err_to_name(err), code, tls_result, tls_error, socket_error, elapsed);
             }
             if (client) esp_http_client_cleanup(client);
         }
     }
     Lock lock(mutex_);
-    strlcpy(status_.test_result, result, sizeof(status_.test_result));
+    char *destination = target == TestTarget::Baidu ? status_.baidu_result : status_.google_result;
+    strlcpy(destination, result, target == TestTarget::Baidu ? sizeof(status_.baidu_result) : sizeof(status_.google_result));
     status_.testing = false;
 }

@@ -2,12 +2,18 @@
 
 为原版 ESP32-S3-Touch-LCD-1.85B 制作的应用固件：开机画面 → Brookesia 应用桌面 → 设置、时钟、网络测试、设备信息、Codex Micro、健身、小智助手。
 
-构建使用 ESP-IDF 5.5.3，输出见 `dist/`；构建版本与 USB 实机验证结果见 [docs/VALIDATION.md](docs/VALIDATION.md)。触摸操作、配网与电脑控制仍需逐项验收。
+构建使用 ESP-IDF 5.5.3，输出见 `dist/`；构建版本与 USB 实机验证结果见 [docs/VALIDATION.md](docs/VALIDATION.md) 和 [docs/VALIDATION-0.3.5.md](docs/VALIDATION-0.3.5.md)。0.3.5 已在 Waveshare ESP32-S3-Touch-LCD-1.85B 上完成界面、Wi‑Fi 与 Windows BLE HID 验证。
+
+## 0.3.5 界面与连接更新
+
+- 主桌面改为深色轨道式视觉，图标使用统一的几何线稿、光环和发光节点。
+- 网络测试页改为百度 `DIRECT` 与 Google `PROXY` 两个独立探测舱，结果只显示响应码和耗时。
+- BLE 保留 NimBLE HOGP 和自定义 HID RPC，Windows 端完成 60 次连续往返验证；Windows 旧蓝牙会话可用 `scripts/recover_windows_ble.py` 无损恢复。
 
 ## 当前功能
 
 - 中文界面、独立应用图标、底部上滑回桌面、应用内返回按钮。
-- 设置采用 Muse 的紫色卡片、独立子页、右滑返回和圆屏大按键输入，删除冗长说明；Wi-Fi、蓝牙、声音与显示、小智、设备信息和电池各自成页。
+- 设置采用深色圆屏样式、独立子页、右滑返回和圆屏大按键输入，删除冗长说明；Wi-Fi、蓝牙、声音与显示、小智、设备信息和电池各自成页。
 - 设置中扫描 2.4 GHz Wi-Fi、触屏输入密码、手动输入 SSID、忘记网络，使用 main 原有的网络和蓝牙服务。
 - 成功获得 IP 后保存网络凭据，重启自动连接，断线后按 2/4/8/16/30 秒间隔重试；单次连接最多等待 20 秒。
 - 所有应用共用一份 Wi-Fi 状态和网络连接；切换应用不重置 Wi-Fi。
@@ -99,7 +105,7 @@ python -m pip install esptool
 5. 应用内点击“返回”，或从屏幕底部上滑回桌面。应用可能保留在最近应用中，可在最近应用界面上滑关闭。
 6. 电脑开启 2.4 GHz 热点，运行 `./scripts/quota-server.ps1`，在设置中让开发板连接该热点。设备每 60 秒请求 `http://<热点网关>:8787/quota` 更新配额，失败后 10 秒重试；配额不依赖蓝牙。
 7. 设置中开启蓝牙，在 Windows 中添加 **Codex Micro**，用于 HID 控制。此版切换到 NimBLE，首次升级需移除电脑中的旧设备记录并重新配对。协议和 HTTP 部署见 [docs/HID-HTTP-QUOTA.md](docs/HID-HTTP-QUOTA.md)。
-7. 桌面左右滑动可找到 Codex Micro 图标。仪表盘顶部“桌面”按钮可返回。
+8. 桌面左右滑动可找到 Codex Micro 图标。仪表盘顶部“桌面”按钮可返回。
 
 “忘记当前网络”需要连续点击两次确认。手机热点请设为 2.4 GHz；首版针对开放网络和常见个人密码 Wi-Fi，不支持需要网页登录的网络和企业证书配网。
 

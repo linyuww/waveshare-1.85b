@@ -1,101 +1,165 @@
-"""Generate original antialiased launcher artwork and full-bleed RGB565 wallpaper.
+"""Generate the launcher artwork and full-bleed orbital wallpaper.
 
-The PNGs are asset inspections; scripts/preview-ui.ps1 renders them with LVGL.
+The launcher uses transparent 88 px icons with a restrained orbital glow.
+Complex texture stays in these static assets while live pages draw only small
+status accents and text with LVGL.
 """
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter
 import math
+
+from PIL import Image, ImageDraw, ImageFilter
+
 ROOT = Path(__file__).resolve().parents[1]
-SIZE, SCALE = 80, 4
-OUT = ROOT / '.cache/ui-preview'
+SIZE, SCALE = 88, 4
+OUT = ROOT / ".cache/ui-preview"
 OUT.mkdir(parents=True, exist_ok=True)
-COLORS = {'settings':((107,144,255),(49,75,182)), 'clock':((55,211,185),(16,123,130)), 'network':((88,193,253),(34,98,194)), 'about':((192,146,255),(115,70,182)), 'codex':((55,172,155),(18,85,93)), 'fitness':((64,151,244),(24,66,122)), 'assistant':((166,122,253),(71,54,167)), 'music':((255,143,116),(184,60,95))}
+COLORS = {
+    "settings": ((119, 243, 224), (173, 135, 255)),
+    "clock": ((111, 217, 255), (91, 142, 255)),
+    "network": ((255, 205, 112), (255, 120, 151)),
+    "about": ((206, 177, 255), (119, 243, 224)),
+    "codex": ((119, 243, 224), (92, 169, 255)),
+    "fitness": ((255, 220, 130), (255, 126, 113)),
+    "assistant": ((204, 155, 255), (108, 205, 255)),
+    "music": ((255, 165, 138), (204, 128, 255)),
+}
 
-def write_changed(path, source):
-    if not path.exists() or path.read_text(encoding='utf-8-sig') != source:
-        path.write_text(source,encoding='utf-8')
+def write_changed(path: Path, source: str) -> None:
+    if not path.exists() or path.read_text(encoding="utf-8-sig") != source:
+        path.write_text(source, encoding="utf-8")
 
-def emit_image(name, image, alpha):
+def emit_image(name: str, image: Image.Image, alpha: bool) -> str:
     rgb, mask = [], []
-    for r,g,b,a in image.convert('RGBA').getdata():
-        v = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
-        rgb.extend((v & 255,v >> 8)); mask.append(a)
+    for r, g, b, a in image.convert("RGBA").getdata():
+        value = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
+        rgb.extend((value & 255, value >> 8))
+        mask.append(a)
     data = rgb + mask if alpha else rgb
-    w,h = image.size
-    rows = ['    '+','.join(map(str,data[i:i+32]))+',' for i in range(0,len(data),32)]
-    return '\n'.join(['static const uint8_t '+name+'_pixels[] = {',*rows,'};',f'const lv_image_dsc_t {name} = {{ .header = {{.magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_{"RGB565A8" if alpha else "RGB565"}, .w = {w}, .h = {h}, .stride = {w*2}}}, .data_size = sizeof({name}_pixels), .data = {name}_pixels }};'])
+    width, height = image.size
+    rows = ["    " + ",".join(map(str, data[i : i + 32])) + "," for i in range(0, len(data), 32)]
+    color_format = "RGB565A8" if alpha else "RGB565"
+    return "\n".join([
+        f"static const uint8_t {name}_pixels[] = {{", *rows, "};",
+        f"const lv_image_dsc_t {name} = {{ .header = {{.magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_{color_format}, .w = {width}, .h = {height}, .stride = {width * 2}}}, .data_size = sizeof({name}_pixels), .data = {name}_pixels }};",
+    ])
 
-def icon(kind, colors):
-    n = SIZE*SCALE
-    im = Image.new('RGBA',(n,n))
-    mask = Image.new('L',(n,n)); d = ImageDraw.Draw(mask)
-    d.rounded_rectangle((4*SCALE,3*SCALE,76*SCALE-1,75*SCALE-1),21*SCALE,fill=255)
-    top,bot = colors
-    pix = im.load()
-    for y in range(n):
-        for x in range(n):
-            t=y/(n-1)
-            glow=12*math.exp(-((x/n-.23)**2+(y/n-.18)**2)/.08)
-            pix[x,y]=tuple(min(255,int(top[i]*(1-t)+bot[i]*t+glow)) for i in range(3))+(mask.getpixel((x,y)),)
-    glyph = Image.new('RGBA',im.size); g=ImageDraw.Draw(glyph)
-    def line(points,w=3.2):
-        pts=[(int(x*SCALE),int(y*SCALE)) for x,y in points]
-        g.line(pts,fill=(244,253,255,255),width=int(w*SCALE),joint='curve')
-        rad=w*SCALE/2
-        for x,y in (pts[0],pts[-1]):g.ellipse((x-rad,y-rad,x+rad,y+rad),fill=(244,253,255,255))
-    def ellipse(box,w=3.2,fill=None):g.ellipse(tuple(int(v*SCALE) for v in box),fill=fill,outline=None if fill else (244,253,255,255),width=int(w*SCALE))
-    if kind=='settings':
-        points=[]
-        for i in range(64):
-            a=i*math.pi/32; r=22 if i%8 in (1,2,3,4) else 18
-            points.append((int((40+math.cos(a)*r)*SCALE),int((39+math.sin(a)*r)*SCALE)))
-        g.polygon(points,fill=(244,253,255,255))
-        # Cut the centre out of the glyph layer so the gradient shines through.
-        g.ellipse((31*SCALE,30*SCALE,49*SCALE,48*SCALE),fill=(0,0,0,0))
-    elif kind=='clock':
-        ellipse((17,16,63,62)); line([(40,24),(40,39),(51,46)])
-        for x,y in [(40,20),(40,58),(21,39),(59,39)]:ellipse((x-1,y-1,x+1,y+1),fill=(244,253,255,230))
-    elif kind=='network':
-        for r in (14,26,38):g.arc(tuple(int(v*SCALE) for v in (40-r,55-r,40+r,55+r)),218,322,fill=(244,253,255,255),width=3*SCALE)
-        ellipse((37,52,43,58),fill=(244,253,255,255))
-    elif kind=='about':
-        ellipse((18,17,62,61)); ellipse((38,27,42,31),fill=(244,253,255,255));line([(40,38),(40,51)]);line([(36,51),(44,51)],2.8)
-    elif kind=='assistant':
-        g.rounded_rectangle((19*SCALE,25*SCALE,61*SCALE,57*SCALE),9*SCALE,outline=(244,253,255,255),width=3*SCALE)
-        line([(40,16),(40,25)],2.8)
-        ellipse((35,12,45,22),fill=(244,253,255,255))
-        ellipse((27,34,33,40),fill=(244,253,255,255))
-        ellipse((47,34,53,40),fill=(244,253,255,255))
-        line([(30,48),(50,48)],2.8)
-    elif kind=='music':
-        line([(33,53),(33,25),(57,20),(57,48)],3.5)
-        line([(33,31),(57,26)],3.5)
-        ellipse((21,48,34,59),fill=(244,253,255,255))
-        ellipse((45,43,58,54),fill=(244,253,255,255))
-    elif kind=='fitness':
-        line([(20,39),(60,39)],5)
-        for x in (21,59):
-            g.rounded_rectangle(((x-5)*SCALE,24*SCALE,(x+5)*SCALE,54*SCALE),3*SCALE,fill=(244,253,255,255))
-        for x in (13,67):line([(x,31),(x,47)],3.5)
+def _point(cx: float, cy: float, radius: float, degrees: float) -> tuple[float, float]:
+    angle = math.radians(degrees)
+    return cx + math.cos(angle) * radius, cy + math.sin(angle) * radius
+
+def icon(kind: str, colors: tuple[tuple[int, int, int], tuple[int, int, int]]) -> Image.Image:
+    n = SIZE * SCALE
+    cx = cy = SIZE * SCALE / 2
+    accent, secondary = colors
+    base = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    glow = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    for radius, alpha, width in ((34, 95, 3.4), (27, 56, 2.2)):
+        box = tuple(int(v * SCALE) for v in (44 - radius, 44 - radius, 44 + radius, 44 + radius))
+        gd.arc(box, 212, 332, fill=accent + (alpha,), width=max(1, int(width * SCALE)))
+        gd.arc(box, 32, 142, fill=secondary + (alpha,), width=max(1, int(width * SCALE)))
+    base = Image.alpha_composite(base, glow.filter(ImageFilter.GaussianBlur(4.2 * SCALE)))
+    ring = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    rd = ImageDraw.Draw(ring)
+    outer = (44 - 34, 44 - 34, 44 + 34, 44 + 34)
+    inner = (44 - 27, 44 - 27, 44 + 27, 44 + 27)
+    rd.arc(tuple(int(v * SCALE) for v in outer), 210, 300, fill=accent + (218,), width=2 * SCALE)
+    rd.arc(tuple(int(v * SCALE) for v in outer), 26, 118, fill=secondary + (205,), width=2 * SCALE)
+    rd.arc(tuple(int(v * SCALE) for v in inner), 118, 218, fill=accent + (150,), width=1 * SCALE)
+    rd.arc(tuple(int(v * SCALE) for v in inner), 300, 30, fill=secondary + (150,), width=1 * SCALE)
+    for degrees, color in ((226, accent), (42, secondary), (144, accent)):
+        x, y = _point(44, 44, 34, degrees)
+        radius = 2.0 * SCALE
+        rd.ellipse((x * SCALE - radius, y * SCALE - radius, x * SCALE + radius, y * SCALE + radius), fill=color + (235,))
+    base = Image.alpha_composite(base, ring)
+    glyph = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    g = ImageDraw.Draw(glyph)
+    ink = (238, 250, 255, 244)
+    def line(points, width=2.4, fill=ink):
+        scaled = [(int(x * SCALE), int(y * SCALE)) for x, y in points]
+        g.line(scaled, fill=fill, width=max(1, int(width * SCALE)), joint="curve")
+        radius = width * SCALE / 2
+        for x, y in (scaled[0], scaled[-1]):
+            g.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
+    def ellipse(box, width=2.2, fill=None, outline=ink):
+        scaled = tuple(int(v * SCALE) for v in box)
+        g.ellipse(scaled, fill=fill, outline=None if fill else outline, width=max(1, int(width * SCALE)))
+    def rounded(box, radius=7, width=2.2, outline=ink):
+        g.rounded_rectangle(tuple(int(v * SCALE) for v in box), radius * SCALE, outline=outline, width=max(1, int(width * SCALE)))
+    if kind == "settings":
+        points = []
+        for index in range(24):
+            angle = index * math.pi / 12
+            radius = 22 if index % 3 == 0 else 18
+            points.append((44 + math.cos(angle) * radius, 44 + math.sin(angle) * radius))
+        g.line([(int(x * SCALE), int(y * SCALE)) for x, y in points + [points[0]]], fill=ink, width=2 * SCALE, joint="curve")
+        ellipse((35, 35, 53, 53), width=2.6)
+        ellipse((41.5, 41.5, 46.5, 46.5), fill=accent + (245,))
+    elif kind == "clock":
+        ellipse((20, 20, 68, 68), width=2.2)
+        ellipse((24, 24, 64, 64), width=1.0, outline=secondary + (190,))
+        line([(44, 28), (44, 44), (56, 51)], 2.6)
+        ellipse((40.5, 40.5, 47.5, 47.5), fill=accent + (250,))
+    elif kind == "network":
+        for radius, start, end, color in ((12, 210, 330, ink), (22, 214, 326, accent + (225,)), (32, 218, 322, secondary + (210,))):
+            box = tuple(int(v * SCALE) for v in (44 - radius, 57 - radius, 44 + radius, 57 + radius))
+            g.arc(box, start, end, fill=color, width=2 * SCALE)
+        ellipse((40, 54, 48, 62), fill=ink)
+        line([(44, 62), (44, 69)], 2.0, accent + (230,))
+    elif kind == "about":
+        rounded((22, 22, 66, 66), 10, 2.2)
+        for x in (28, 60):
+            line([(x, 30), (x, 24)], 1.7, secondary + (220,))
+            line([(x, 58), (x, 64)], 1.7, secondary + (220,))
+        ellipse((40, 29, 48, 37), fill=accent + (245,))
+        line([(44, 41), (44, 55)], 2.5)
+        line([(39, 57), (49, 57)], 2.1)
+    elif kind == "assistant":
+        rounded((20, 26, 68, 62), 10, 2.3)
+        line([(44, 16), (44, 26)], 2.2, secondary + (230,))
+        ellipse((40, 10, 48, 18), fill=accent + (245,))
+        ellipse((29, 38, 36, 45), fill=ink)
+        ellipse((52, 38, 59, 45), fill=ink)
+        line([(31, 53), (57, 53)], 2.3, accent + (235,))
+    elif kind == "music":
+        line([(34, 54), (34, 25), (59, 20), (59, 46)], 2.7)
+        line([(34, 31), (59, 26)], 2.4, secondary + (235,))
+        ellipse((24, 49, 36, 61), fill=ink)
+        ellipse((49, 43, 61, 55), fill=accent + (245,))
+    elif kind == "fitness":
+        line([(24, 44), (64, 44)], 3.2)
+        for x in (24, 64):
+            g.rounded_rectangle(((x - 5) * SCALE, 29 * SCALE, (x + 5) * SCALE, 59 * SCALE), 3 * SCALE, outline=ink, width=2 * SCALE)
+        line([(17, 34), (17, 54)], 2.7, secondary + (235,))
+        line([(71, 34), (71, 54)], 2.7, accent + (235,))
     else:
-        g.rounded_rectangle((16*SCALE,19*SCALE,64*SCALE,59*SCALE),7*SCALE,outline=(244,253,255,255),width=3*SCALE)
-        line([(26,31),(34,39),(26,47)],2.8);line([(42,47),(54,47)],2.8)
-    im=Image.alpha_composite(im,glyph)
-    return im.resize((SIZE,SIZE),Image.Resampling.LANCZOS)
+        rounded((19, 23, 69, 65), 10, 2.3)
+        line([(31, 35), (39, 44), (31, 53)], 2.4)
+        line([(49, 53), (59, 53)], 2.4, accent + (235,))
+    return Image.alpha_composite(base, glyph).resize((SIZE, SIZE), Image.Resampling.LANCZOS)
 
-source=['#include "lvgl.h"','// Generated by scripts/generate_icons.py; RGB565 + separate A8 alpha plane.']
-for kind,colors in COLORS.items():
-    im=icon(kind,colors); im.save(OUT/(kind+'.png'))
-    source.append(emit_image('icon_'+kind,im,True))
-write_changed(ROOT/'firmware/main/app_icons.c','\n'.join(source)+'\n')
-bg=Image.new('RGB',(360,360)); p=bg.load()
+source = ["#include \"lvgl.h\"", "// Generated by scripts/generate_icons.py; RGB565 + separate A8 alpha plane."]
+for kind, colors in COLORS.items():
+    image = icon(kind, colors)
+    image.save(OUT / f"{kind}.png")
+    source.append(emit_image(f"icon_{kind}", image, True))
+write_changed(ROOT / "firmware/main/app_icons.c", "\n".join(source) + "\n")
+
+bg = Image.new("RGB", (360, 360))
+pixels = bg.load()
 for y in range(360):
     for x in range(360):
-        t=y/359
-        glow=math.exp(-((x-290)**2+(y-260)**2)/34000)
-        # Full canvas coverage, no vignette or opaque circular edge.
-        wave=1.8*math.sin(x/45+y/64)
-        p[x,y]=(int(15+4*t+3*glow+wave),int(27+10*t+30*glow+wave),int(51+12*t+29*glow+wave))
-bg.save(OUT/'wallpaper.png')
-write_changed(ROOT/'firmware/main/dark/scr_bg.c','#include "lvgl.h"\n// Full-bleed original wallpaper generated by scripts/generate_icons.py.\n'+emit_image('scr_bg',bg,False)+'\n')
-print(f'Generated {len(COLORS)} transparent 80px icons and 360px wallpaper')
+        t = y / 359
+        cyan = math.exp(-((x - 278) ** 2 + (y - 74) ** 2) / 43000)
+        violet = math.exp(-((x - 82) ** 2 + (y - 275) ** 2) / 39000)
+        wave = 1.0 * math.sin(x / 37 + y / 61)
+        pixels[x, y] = (int(5 + 5 * t + 5 * cyan + 4 * violet + wave), int(10 + 10 * t + 23 * cyan + 8 * violet + wave), int(20 + 19 * t + 34 * cyan + 25 * violet + wave))
+draw = ImageDraw.Draw(bg, "RGBA")
+for radius, alpha, width in ((142, 42, 1), (118, 34, 1), (92, 28, 1)):
+    draw.arc((180 - radius, 180 - radius, 180 + radius, 180 + radius), 208, 330, fill=(99, 242, 222, alpha), width=width)
+    draw.arc((180 - radius, 180 - radius, 180 + radius, 180 + radius), 28, 148, fill=(179, 126, 255, alpha), width=width)
+for x, y, color in ((68, 98, (119, 243, 224, 105)), (288, 250, (173, 135, 255, 90)), (178, 292, (255, 205, 112, 75))):
+    draw.ellipse((x - 2, y - 2, x + 2, y + 2), fill=color)
+bg.save(OUT / "wallpaper.png")
+write_changed(ROOT / "firmware/main/dark/scr_bg.c", "#include \"lvgl.h\"\n// Full-bleed orbital wallpaper generated by scripts/generate_icons.py.\n" + emit_image("scr_bg", bg, False) + "\n")
+print(f"Generated {len(COLORS)} orbital 88px icons and 360px wallpaper")

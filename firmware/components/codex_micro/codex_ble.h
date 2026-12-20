@@ -16,6 +16,9 @@ struct CodexMicroState {
   bool hostRpcObserved = false;
   uint32_t lastHostRpcAtMs = 0;
   uint32_t connectionEpoch = 0;
+  int lastDisconnectReason = 0;
+  int lastSecurityStatus = 0;
+  bool securityFailed = false;
   bool dirty = true;
 };
 // NimBLE HOGP transport. Quota belongs to the independent HTTP service.
@@ -36,6 +39,8 @@ class CodexMicroBle {
   int enterPairingMode();
   int bondCount() const;
   void onConnectionEvent(bool connected, uint16_t id);
+  void onDisconnectReason(int reason);
+  void onSecurityStatus(int status);
   void onAdvertisingState(bool advertising) { advertising_.store(advertising); }
   bool onOutput(const uint8_t *data, size_t length, uint16_t connectionId);
  private:
@@ -61,7 +66,9 @@ class CodexMicroBle {
   bool rpcBufferConnectionValid_ = false, hostRpcConnectionValid_ = false;
   uint8_t batteryPercentage_ = 100;
   bool charging_ = false;
-  TickType_t lastAdvertisingCheck_ = 0;
+  // Store the scheduler tick as a fixed-width value so host-side UI previews
+  // do not need the full FreeRTOS TickType_t definition.
+  uint32_t lastAdvertisingCheck_ = 0;
   connection_health::ConnectionSet connections_;
   std::atomic<bool> connectionEventLost_{false}, advertising_{false}, enabled_{false};
 };
