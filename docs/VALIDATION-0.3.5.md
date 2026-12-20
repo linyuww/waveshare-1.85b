@@ -8,6 +8,7 @@
 - `python scripts/verify_artifacts.py` 通过，版本为 `0.3.5`，三个分区的 SHA-256、偏移和 NVS 区域检查均通过。
 - `powershell -ExecutionPolicy Bypass -File scripts/flash.ps1 -Port COM5` 成功，bootloader、分区表和应用镜像均通过设备端 hash 校验。
 - 启动日志确认 `App version: 0.3.5`，ESP32-S3、8 MiB PSRAM、LCD、触摸和 ES8311 初始化正常。
+- 开机界面使用 Blueprint Orbit 静态图案和 LVGL 扫描进度弧，真机启动后进入桌面正常。
 
 ## BLE 验证
 
@@ -16,6 +17,7 @@
 - `hidapi` 枚举到正确接口，Usage Page `FF00`，制造商 `OpenAI`，产品 `Codex Micro`。
 - `python scripts/verify_hid.py --seconds 120` 完成 60 次 `sys.version` / `device.status` 往返，全部响应匹配，版本均为 `0.3.5`。
 - 120 秒串口启动监控中保持系统运行，没有 panic、Guru Meditation、assert、HCI timeout 或异常重启。完整 HID 回归日志保存在 `logs/ble-ui-redesign-v0.3.5.log`。
+- 本轮启动画面更新后的短 HID 回归为 15 次连续往返，全部通过，电量状态正常返回。
 
 ## Windows 主机恢复步骤
 

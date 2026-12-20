@@ -9,6 +9,7 @@
 - 主桌面改为深色轨道式视觉，图标使用统一的几何线稿、光环和发光节点。
 - 网络测试页改为百度 `DIRECT` 与 Google `PROXY` 两个独立探测舱，结果只显示响应码和耗时。
 - BLE 保留 NimBLE HOGP 和自定义 HID RPC，Windows 端完成 60 次连续往返验证；Windows 旧蓝牙会话可用 `scripts/recover_windows_ble.py` 无损恢复。
+- 开机界面采用 Blueprint Orbit 点阵图案、扫描环和短状态标签；四种主界面风格预览与实现说明见 [docs/BOOT-ART-DIRECTION.md](docs/BOOT-ART-DIRECTION.md)。
 
 ## 当前功能
 

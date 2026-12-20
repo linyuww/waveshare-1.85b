@@ -12,6 +12,7 @@ LV_IMAGE_DECLARE(icon_codex);
 LV_IMAGE_DECLARE(icon_fitness);
 LV_IMAGE_DECLARE(icon_assistant);
 LV_IMAGE_DECLARE(icon_music);
+LV_IMAGE_DECLARE(boot_pattern);
 #ifdef __cplusplus
 }
 #endif

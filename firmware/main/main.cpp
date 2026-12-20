@@ -115,6 +115,11 @@ void startDesktop(lv_timer_t *timer)
     splash = nullptr;
     lv_timer_delete(timer);
 }
+
+void animateBootProgress(void *object, int32_t value)
+{
+    lv_arc_set_value(static_cast<lv_obj_t *>(object), value);
+}
 }
 
 extern "C" void app_main()
@@ -139,17 +144,58 @@ extern "C" void app_main()
     LvLock::registerCallbacks([](int timeout) { return bsp_display_lock(timeout) == ESP_OK; }, []() { bsp_display_unlock(); return true; });
     LvLockGuard guard;
     splash = lv_obj_create(nullptr);
-    lv_obj_set_style_bg_color(splash, lv_color_hex(0x070B14), 0);
+    lv_obj_remove_style_all(splash);
+    lv_obj_set_style_bg_color(splash, lv_color_hex(0x050A18), 0);
+    auto *boot_texture = lv_image_create(splash);
+    lv_image_set_src(boot_texture, &boot_pattern);
+    lv_obj_set_size(boot_texture, 360, 360);
+    lv_image_set_inner_align(boot_texture, LV_IMAGE_ALIGN_CENTER);
+    lv_obj_center(boot_texture);
+    lv_obj_remove_flag(boot_texture, LV_OBJ_FLAG_CLICKABLE);
+    auto *boot_arc = lv_arc_create(splash);
+    lv_obj_set_size(boot_arc, 238, 238);
+    lv_obj_center(boot_arc);
+    lv_arc_set_range(boot_arc, 0, 100);
+    lv_arc_set_value(boot_arc, 0);
+    lv_arc_set_bg_angles(boot_arc, 218, 322);
+    lv_arc_set_angles(boot_arc, 218, 218);
+    lv_obj_set_style_arc_width(boot_arc, 2, LV_PART_MAIN);
+    lv_obj_set_style_arc_color(boot_arc, lv_color_hex(0x24405A), LV_PART_MAIN);
+    lv_obj_set_style_arc_opa(boot_arc, LV_OPA_90, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(boot_arc, 4, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(boot_arc, lv_color_hex(0x77F3E0), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_opa(boot_arc, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_rounded(boot_arc, true, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(boot_arc, LV_OPA_TRANSP, LV_PART_KNOB);
+    lv_obj_remove_flag(boot_arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_anim_t boot_animation;
+    lv_anim_init(&boot_animation);
+    lv_anim_set_var(&boot_animation, boot_arc);
+    lv_anim_set_exec_cb(&boot_animation, animateBootProgress);
+    lv_anim_set_values(&boot_animation, 0, 100);
+    lv_anim_set_duration(&boot_animation, 1050);
+    lv_anim_set_path_cb(&boot_animation, lv_anim_path_ease_out);
+    lv_anim_start(&boot_animation);
     auto *brand = lv_label_create(splash);
     lv_obj_set_style_text_font(brand, &lv_font_montserrat_48, 0);
     lv_obj_set_style_text_color(brand, lv_color_hex(0x77F3E0), 0);
     lv_label_set_text(brand, "WAVE");
-    lv_obj_align(brand, LV_ALIGN_CENTER, 0, -30);
+    lv_obj_align(brand, LV_ALIGN_CENTER, 0, -18);
+    auto *mode = lv_label_create(splash);
+    lv_obj_set_style_text_font(mode, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(mode, lv_color_hex(0x77F3E0), 0);
+    lv_label_set_text(mode, "ORBITAL SYSTEM");
+    lv_obj_align(mode, LV_ALIGN_CENTER, 0, 22);
     auto *hint = lv_label_create(splash);
     lv_obj_set_style_text_font(hint, &ui_font, 0);
     lv_obj_set_style_text_color(hint, lv_color_hex(0xAAB9CB), 0);
     lv_label_set_text(hint, "正在启动应用桌面");
-    lv_obj_align(hint, LV_ALIGN_CENTER, 0, 35);
+    lv_obj_align(hint, LV_ALIGN_CENTER, 0, 48);
+    auto *meta = lv_label_create(splash);
+    lv_obj_set_style_text_font(meta, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(meta, lv_color_hex(0x6B8AA6), 0);
+    lv_label_set_text(meta, "ESP32-S3  /  360  /  01");
+    lv_obj_align(meta, LV_ALIGN_BOTTOM_MID, 0, -24);
     lv_screen_load(splash);
     ESP_ERROR_CHECK(bsp_display_backlight_on());
     phone = new Phone(display);
